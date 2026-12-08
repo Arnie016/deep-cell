@@ -9,10 +9,10 @@ import { clamp, lerp, ss, rng, quatRandom, qmul, qaxis, qrot, qFromTo, add3 } fr
 import { EPISODES, CARDS, INFO, ORGANELLES, SOURCES, REPO } from './data.js';
 import { buildScenes } from './scenes.js';
 
-const V = '?v=31';
+const V = '?v=32';
 const $ = (id) => document.getElementById(id);
 const NE = EPISODES.length;
-const CLEAN = new URLSearchParams(location.search).has('clean');
+const QS = new URLSearchParams(location.search), CLEAN = QS.has('clean'), KEEP_LBL = QS.has('labels');   // ?clean hides the interface (video capture); &labels keeps name tags
 const SMALL = innerWidth < 760;
 
 // ───────────────────────── timeline ─────────────────────────
@@ -523,7 +523,7 @@ function render(s, t) {
   if (cur3D === 'none') { orbit.az *= 0.9; orbit.tilt *= 0.9; }
   EX.value = S.ex * (1 + 0.05 * Math.sin(t * 0.7));
   // keep the subject clear of the map rail and the caption bar (and of the title on the landing screen)
-  const vx = W > 900 ? Math.round(lerp(80, W * 0.15, S.ex)) : 0, vy = W > 900 ? Math.round(lerp(34, 0, S.ex)) : Math.round(H * 0.05);
+  const vx = CLEAN ? 0 : W > 900 ? Math.round(lerp(80, W * 0.15, S.ex)) : 0, vy = CLEAN ? 0 : W > 900 ? Math.round(lerp(34, 0, S.ex)) : Math.round(H * 0.05);
   if (vx !== view.x || vy !== view.y || W !== view.w || H !== view.h) { Object.assign(view, { x: vx, y: vy, w: W, h: H }); for (const c of [emCam, molCam]) c.setViewOffset(W, H, -vx, vy, W, H); }   // the taken-apart cell breathes
   // EM camera
   const [tx, ty] = toEM(S.cx, Y0, S.cz);
@@ -568,7 +568,8 @@ function render(s, t) {
     renderer.render(molScene, molCam);
   }
   hud(S, s, t);
-  if (!CLEAN) { labels(S, t); drawMini(S, t); }
+  if (!CLEAN || KEEP_LBL) labels(S, t);
+  if (!CLEAN) drawMini(S, t);
 }
 
 // ───────────────────────── labels: names pinned to the things themselves ─────────────────────────
@@ -856,7 +857,7 @@ $('more').onclick = () => { const p = $('pop'); p.style.display = p.style.displa
 $('zIn').onclick = () => { zoomTo = clamp(zoomTo - 0.2, -0.5, 0.9); };
 $('zOut').onclick = () => { zoomTo = clamp(zoomTo + 0.2, -0.5, 0.9); };
 $('zFit').onclick = () => { zoomTo = 0; orbit.az = orbit.tilt = 0; };
-if (CLEAN) document.body.classList.add('clean', 'capture');
+if (CLEAN) document.body.classList.add('clean', 'capture'); if (KEEP_LBL) document.body.classList.add('keeplabels');
 
 let target = 0, cur = 0, manual = false, tour = false, running = true, speed = 1, simT = 0, lastNow = performance.now();
 const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
@@ -912,7 +913,7 @@ function loop(now) {
 // deterministic hook for video capture: SIM.set(progress, seconds)
 window._dc = () => ({ puncta, emScene, emPlanes, renderer, mols, SC, ORG, KF, LIB, LAT });
 window.SIM = { set(s, t) { manual = true; render(s, t); return true; }, setE(e, t) { manual = true; render(e / NE, t); return true; }, old: oldToS, NE,
-  release() { manual = false; }, state: () => curS, go: goTo,
+  release() { manual = false; }, state: () => curS, go: goTo, sparse(v) { sparseOverride = v; },
   stats: () => ({ ...molStats, beadCount, triCount, boxVol, mols: mols.length, counts, types: typeCount, stormRms: SC && SC.S.storm && SC.S.storm.rms }) };
 
 (async () => {
