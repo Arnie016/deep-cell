@@ -1,0 +1,70 @@
+{
+ "dataset": "jrc_hela-2 (Janelia OpenOrganelle, CC BY 4.0)",
+ "y_nm": 3200.0,
+ "levels": [
+  {
+   "file": "assets/em/L0_cell.jpg",
+   "x": [
+    0.0,
+    48000.0
+   ],
+   "z": [
+    0.0,
+    33368.32
+   ],
+   "level": "s3",
+   "nm_per_px_src": [
+    32.0,
+    41.92
+   ]
+  },
+  {
+   "file": "assets/em/L1_cytoplasm.jpg",
+   "x": [
+    6016.0,
+    18304.0
+   ],
+   "z": [
+    10490.48,
+    22783.52
+   ],
+   "level": "s1",
+   "nm_per_px_src": [
+    8.0,
+    10.48
+   ]
+  },
+  {
+   "file": "assets/em/L2_mito.jpg",
+   "x": [
+    9608.0,
+    13704.0
+   ],
+   "z": [
+    13493.0,
+    17585.440000000002
+   ],
+   "level": "s0",
+   "nm_per_px_src": [
+    4.0,
+    5.24
+   ]
+  },
+  {
+   "file": "assets/em/L3_detail.jpg",
+   "x": [
+    11144.0,
+    12168.0
+   ],
+   "z": [
+    15028.32,
+    16050.12
+   ],
+   "level": "s0",
+   "nm_per_px_src": [
+    4.0,
+    5.24
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+tools/.venv/
+tools/__pycache__/
+tools/node/node_modules/
+data/
+making-of/
+assets/meshes/*.b64.json
+assets/video/
+.DS_Store
+.claude/
+tools/node/render.mjs
+tools/node/probe.mjs

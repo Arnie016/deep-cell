@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Cell — a real cell, step by step</title>
+<meta name="description" content="Zoom from a real human cell (Janelia FIB-SEM) into a cytoplasm packed at real density with real protein shapes, then watch its machines work step by step.">
+<style>
+:root{
+  --ink:#e9eef2; --dim:#8fa3b3; --bg:#070c12; --panel:rgba(8,14,22,.82); --line:rgba(160,190,210,.2);
+  --real:#7fe0c4; --model:#ffb35c;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:pan-y}
+#scroll{height:2400vh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+a{color:inherit}
+.num{font-family:var(--mono);color:#fff}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:500 12px var(--mono);letter-spacing:.2em;color:var(--dim);background:var(--bg);z-index:50;transition:opacity .6s}
+
+/* labels pinned to things */
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font:600 11px var(--sans);letter-spacing:.01em;padding:2px 7px 2px 13px;margin:-9px 0 0 8px;
+  background:rgba(6,10,16,.72);border-radius:9px;color:#dfe8ee;will-change:transform}
+.lbl::before{content:"";position:absolute;left:5px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:currentColor}
+.lbl.hot{color:#ffb35c;background:rgba(40,22,4,.85)} .lbl.dimm{opacity:.6;font-weight:500} .lbl.big{font-size:12.5px}
+#tip{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:20;padding:5px 9px;border-radius:8px;background:rgba(6,10,16,.92);border:1px solid var(--line);font-size:12px;max-width:240px}
+#tip b{display:block} #tip span{color:var(--dim);font-size:11px}
+
+/* landing */
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6vw 9vh;z-index:8;
+  background:linear-gradient(180deg,rgba(7,12,18,.0) 40%,rgba(7,12,18,.82) 100%);transition:opacity .3s}
+#intro .k{font:600 11px var(--mono);letter-spacing:.28em;color:var(--real);margin-bottom:14px}
+#intro h1{font-size:clamp(44px,8.4vw,128px);line-height:.92;margin:0 0 18px;font-weight:800;letter-spacing:-.035em}
+#intro h1 i{font-style:normal;color:transparent;-webkit-text-stroke:1.5px rgba(233,238,242,.75)}
+#intro p{max-width:560px;margin:0 0 26px;font-size:clamp(15px,1.35vw,19px);line-height:1.45;color:#c5d2dc}
+#intro .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#introPlay{font-weight:700;font-size:15px;padding:13px 24px;border-radius:999px;background:var(--ink);color:#0a1118}
+#introPlay:hover{background:#fff}
+#intro .hint{font:500 11px var(--mono);letter-spacing:.14em;color:var(--dim)}
+#intro .hint b{display:inline-block;animation:bob 1.6s infinite} @keyframes bob{50%{transform:translateY(4px)}}
+#repo2{font-size:13px;color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
+
+/* left rail: map + episodes */
+#rail{position:fixed;left:14px;top:14px;width:178px;z-index:6;padding:8px;transition:opacity .4s}
+#mini{width:160px;height:160px;display:block;border-radius:8px;background:#05080c;cursor:pointer}
+#miniT{font:500 9.5px var(--mono);letter-spacing:.06em;color:var(--dim);margin:5px 2px 8px}
+#eps{display:flex;flex-direction:column;gap:1px}
+.ep{display:flex;gap:8px;align-items:center;text-align:left;padding:4px 4px;border-radius:7px;color:var(--dim);width:100%}
+.ep b{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:600 10px var(--mono)}
+.ep span{font-size:12px;font-weight:600;line-height:1.15} .ep small{display:none;font:400 10px var(--mono);color:var(--dim);margin-top:2px}
+.ep:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.ep.on{color:var(--ink)} .ep.on b{background:var(--model);border-color:var(--model);color:#111} .ep.on small{display:block}
+
+/* top-right tools */
+#tools{position:fixed;right:14px;top:14px;z-index:6;display:flex;gap:6px;align-items:center;padding:5px;transition:opacity .4s}
+#tools button{height:30px;min-width:30px;padding:0 9px;border-radius:8px;font:600 12px var(--mono);color:#cfdbe4}
+#tools button:hover{background:rgba(255,255,255,.09)} #tools button.on{background:var(--model);color:#111}
+#fovBox{padding:0 8px;font:500 10px var(--mono);color:var(--dim);letter-spacing:.06em;text-align:right;line-height:1.2}
+#fov{display:block;font-size:13px;color:var(--ink);font-weight:600}
+#tools .sep{width:1px;height:18px;background:var(--line)}
+
+#scalebar{position:fixed;right:18px;bottom:118px;text-align:right;transition:opacity .3s;pointer-events:none;z-index:4}
+#sbar{height:3px;background:#fff;margin-left:auto;border-radius:2px} #slabel{font:600 11px var(--mono);margin-top:4px}
+
+/* caption bar: one line + step dots + transport */
+#cap{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(760px,calc(100vw - 28px));z-index:6;padding:10px 14px 11px;transition:opacity .25s}
+#capHead{display:flex;align-items:center;gap:9px;margin-bottom:4px}
+#chip{font:700 9px var(--mono);letter-spacing:.14em}
+#capT{font:600 11px var(--mono);letter-spacing:.06em;color:var(--dim);text-transform:uppercase;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#more{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);font:600 12px var(--mono);color:var(--dim)} #more:hover{color:#fff;border-color:#fff}
+#capL{font-size:clamp(14px,1.25vw,17px);line-height:1.35;font-weight:500;min-height:1.35em}
+#ctl{display:none;align-items:center;gap:10px;margin-top:9px}
+#cap.mech #ctl{display:flex}
+#trans{display:flex;gap:2px}
+#trans button{width:30px;height:28px;border-radius:7px;font:600 12px var(--mono);color:#cfdbe4} #trans button:hover{background:rgba(255,255,255,.1)}
+#tPlay{background:rgba(255,255,255,.1)} #tSpeed{width:38px!important}
+#dots{display:flex;gap:5px;flex-wrap:wrap;flex:1}
+#dots button{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);font:600 10px var(--mono);color:var(--dim);transition:all .2s}
+#dots button.done{border-color:rgba(255,179,92,.55);color:var(--model)}
+#dots button.on{background:var(--model);border-color:var(--model);color:#111;transform:scale(1.15)}
+#keys{font:500 9.5px var(--mono);color:var(--dim);letter-spacing:.05em;white-space:nowrap}
+#pop{display:none;position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:14px 16px;font-size:13.5px;line-height:1.5;color:#d4dee6}
+#popPhys{font:500 11.5px var(--mono);color:var(--model);margin-top:9px} #popSrc{font:400 10.5px var(--mono);color:var(--dim);margin-top:9px}
+
+/* crowd meter */
+#meter{position:fixed;right:14px;top:64px;width:200px;z-index:5;padding:10px 12px;transition:opacity .4s;opacity:0}
+#meter .big{font:700 24px var(--mono);line-height:1} #meter .u{font:500 10px var(--mono);color:var(--dim);letter-spacing:.06em}
+#mtrack{height:4px;background:rgba(255,255,255,.1);border-radius:2px;margin:8px 0;position:relative}
+#mbar{height:100%;background:var(--model);border-radius:2px;width:0} #mtrack i{position:absolute;top:-3px;bottom:-3px;left:50%;width:25%;border:1px solid var(--real);border-radius:3px;opacity:.6}
+#meter .tog{display:flex;gap:4px;margin-top:8px} #meter .tog button{flex:1;padding:5px 0;border-radius:6px;border:1px solid var(--line);font:600 10.5px var(--sans);color:var(--dim)}
+#meter .tog button.on{background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
+
+/* inspector with structure viewer */
+#inspect{display:none;position:fixed;right:14px;top:64px;width:288px;z-index:7;padding:12px}
+#itag{font:700 9px var(--mono);letter-spacing:.12em} #iname{font-size:18px;font-weight:700;margin:5px 0 1px;line-height:1.15} #igene{font:500 11px var(--mono);color:var(--dim)}
+#iviewBox{margin:9px 0 6px} #iview{width:100%;height:210px;display:block;border-radius:8px;background:radial-gradient(circle at 50% 40%,#16222e,#080d13);cursor:grab;touch-action:none}
+#vmodes{display:flex;gap:4px;margin-top:6px} #vmodes button{flex:1;padding:4px 0;border-radius:6px;border:1px solid var(--line);font:600 10.5px var(--sans);color:var(--dim)}
+#vmodes button.on{background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
+#vnote{font:400 10px var(--mono);color:var(--dim);margin-top:5px} #idesc{font-size:13px;line-height:1.45;color:#d0dae2;margin:8px 0 6px}
+#imeta{font:400 10.5px var(--mono);color:var(--dim)} #ilink{font:600 11px var(--mono);color:var(--real);display:none;margin-top:6px}
+#iclose{position:absolute;right:8px;top:6px;width:24px;height:24px;color:var(--dim);font-size:16px}
+
+/* sources: chips */
+#credits{display:none;position:fixed;inset:0;z-index:30;background:rgba(4,7,11,.72);overflow:auto;padding:5vh 14px}
+#credits .box{max-width:780px;margin:0 auto;padding:20px 22px 24px;position:relative}
+#credits h2{margin:0 0 2px;font-size:20px} #credits .lead{color:var(--dim);font-size:13px;margin:0 0 6px}
+#credits h3{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:16px 0 7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:600;text-decoration:none;color:#dbe5ec}
+.chip:hover{border-color:#fff;color:#fff} .chip small{font:400 10px var(--mono);color:var(--dim)} .chip i{width:8px;height:8px;border-radius:50%}
+#contrib{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:#c5d2dc}
+#repo{font-weight:700;padding:9px 16px;border-radius:999px;background:var(--ink);color:#0a1118;text-decoration:none;font-size:13px}
+#closeCredits{position:absolute;right:12px;top:10px;width:28px;height:28px;font-size:18px;color:var(--dim)}
+
+@media (max-width:760px){
+  #rail{left:8px;top:8px;width:auto;padding:5px} #mini,#miniT{display:none} #eps{flex-direction:row;gap:2px} .ep{padding:2px} .ep span{display:none} .ep b{width:22px;height:22px}
+  #tools{right:8px;top:48px} #fovBox,#keys{display:none} #inspect{left:8px;right:8px;width:auto;top:auto;bottom:150px} #iview{height:130px}
+  #meter{top:92px;right:8px;width:170px} #scalebar{bottom:150px} #intro{padding-bottom:7vh}
+}
+body.clean #rail,body.clean #tools,body.clean #cap,body.clean #meter,body.clean #intro,body.clean #inspect,body.clean #labels,body.clean #scalebar,body.clean #tip{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="scroll"></div>
+<div id="labels"></div>
+<div id="tip"></div>
+<div id="loading">LOADING A REAL CELL…</div>
+
+<section id="intro">
+  <div class="k">REAL ELECTRON-MICROSCOPY DATA · REAL PROTEIN SHAPES</div>
+  <h1>Deep <i>Cell</i></h1>
+  <p>One human cell, taken apart and put back together — then down through 4 orders of magnitude to watch its molecular machines work, one step at a time.</p>
+  <div class="row">
+    <button id="introPlay">▶&nbsp; Play the tour</button>
+    <span class="hint">or scroll <b>↓</b></span>
+    <a id="repo2" target="_blank" rel="noopener">Open source · contribute</a>
+  </div>
+</section>
+
+<nav id="rail" class="glass">
+  <canvas id="mini" title="Map — click to jump"></canvas>
+  <div id="miniT">map</div>
+  <div id="eps"></div>
+</nav>
+
+<div id="tools" class="glass">
+  <div id="fovBox">view width<span id="fov">—</span></div>
+  <button id="zOut" title="Zoom out (−)">−</button>
+  <button id="zFit" title="Reset view">⌂</button>
+  <button id="zIn" title="Zoom in (+)">+</button>
+  <span class="sep"></span>
+  <button id="tour" title="Auto-play the whole journey">▶ TOUR</button>
+  <button id="srcBtn" title="Sources and how to contribute">SOURCES</button>
+</div>
+
+<div id="scalebar"><div id="sbar"></div><div id="slabel"></div></div>
+
+<div id="meter" class="glass">
+  <div><span class="big" id="mfrac">—</span> <span class="u">OF VOLUME FILLED</span></div>
+  <div id="mtrack"><div id="mbar"></div><i title="measured in cells: 20–30%"></i></div>
+  <div class="u"><span class="num" id="mconc">—</span> g/L · cells measure 200–400</div>
+  <div class="tog"><button id="btnSparse">Textbook</button><button id="btnReal" class="on">Real density</button></div>
+</div>
+
+<aside id="inspect" class="glass">
+  <button id="iclose" aria-label="Close">×</button>
+  <div id="itag"></div>
+  <div id="iname"></div>
+  <div id="igene"></div>
+  <div id="iviewBox">
+    <canvas id="iview"></canvas>
+    <div id="vmodes"><button data-v="both" class="on">Both</button><button data-v="shape">Shape</button><button data-v="back">Backbone</button></div>
+    <div id="vnote"></div>
+  </div>
+  <div id="idesc"></div>
+  <div id="imeta"></div>
+  <a id="ilink" target="_blank" rel="noopener">Open in Protein Data Bank ↗</a>
+</aside>
+
+<div id="cap" class="glass">
+  <div id="pop" class="glass"><div id="popP"></div><div id="popPhys"></div><div id="popSrc"></div></div>
+  <div id="capHead"><span id="chip"></span><span id="capT"></span><button id="more" title="More detail and sources">i</button></div>
+  <div id="capL"></div>
+  <div id="ctl">
+    <div id="trans"><button id="tPrev" title="Previous step (←)">◀</button><button id="tPlay" title="Play / pause (space)">❚❚</button><button id="tNext" title="Next step (→)">▶</button><button id="tSpeed" title="Speed">1×</button></div>
+    <div id="dots"></div>
+    <span id="keys">← → step · space pause</span>
+  </div>
+</div>
+
+<div id="credits"><div class="box glass">
+  <button id="closeCredits" aria-label="Close">×</button>
+  <h2>Sources</h2>
+  <p class="lead">Every shape and number traces to one of these. Tap a chip to open it.</p>
+  <div id="srcBody"></div>
+  <div id="contrib"><a id="repo" target="_blank" rel="noopener">Contribute on GitHub ↗</a><span>Add a molecule, a mechanism, or fix a number — each needs a PDB id or a citation.</span></div>
+</div></div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./js/main.js?v=31"></script>
+</body>
+</html>
