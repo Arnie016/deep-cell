@@ -126,6 +126,10 @@ a{color:inherit}
 }
 body.clean.keeplabels #labels{display:block!important} body.keeplabels .lbl{font-size:19px;padding:4px 12px 4px 22px;border-radius:14px;margin-top:-15px} body.keeplabels .lbl::before{left:9px;width:7px;height:7px;margin-top:-3.5px}
 body.clean #rail,body.clean #tools,body.clean #cap,body.clean #meter,body.clean #intro,body.clean #inspect,body.clean #labels,body.clean #scalebar,body.clean #tip{display:none!important}
+#worlds{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel);backdrop-filter:blur(10px)}
+#worlds a{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none;padding:6px 14px;border-radius:999px}
+#worlds a.on{background:var(--ink);color:#0a1118}
+body.clean #worlds{display:none}
 </style>
 </head>
 <body>
@@ -135,6 +139,7 @@ body.clean #rail,body.clean #tools,body.clean #cap,body.clean #meter,body.clean 
 <div id="tip"></div>
 <div id="loading">LOADING A REAL CELL…</div>
 
+<nav id="worlds"><a class="on">Cell</a><a href="compass/">Compass</a></nav>
 <section id="intro">
   <div class="k">REAL ELECTRON-MICROSCOPY DATA · REAL PROTEIN SHAPES</div>
   <h1>Deep <i>Cell</i></h1>

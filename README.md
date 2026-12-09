@@ -56,3 +56,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: every molecule needs a PD
 ## Credits and licence
 
 Code: MIT. EM data and segmentations: Janelia COSEM / OpenOrganelle, CC BY 4.0 (Xu et al. 2021, Heinrich et al. 2021). Structures: RCSB Protein Data Bank (CC0). three.js r160 is vendored under its MIT licence.
+
+## Second world: Bird Compass
+
+`compass/` is a working model of cryptochrome magnetoreception — spin physics, retina pattern and a learned decoder — at `/compass/`. See [compass/README.md](compass/README.md).

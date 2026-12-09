@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bird Compass — how a robin could see the magnetic field</title>
+<style>
+:root{--ink:#e9eef2;--dim:#8fa3b3;--bg:#070c12;--panel:rgba(8,14,22,.82);--line:rgba(160,190,210,.2);--real:#7fe0c4;--model:#ffb35c;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+canvas{display:block}
+#worlds{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel);backdrop-filter:blur(10px)}
+#worlds a{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none;padding:6px 14px;border-radius:999px}
+#worlds a.on{background:var(--ink);color:#0a1118}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:1fr 300px;grid-template-rows:1fr auto;gap:0}
+#stage{grid-column:1;grid-row:1;position:relative;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:54px 12px 6px}
+#eye{border-radius:50%;cursor:grab;touch-action:none;box-shadow:0 0 0 1px var(--line),0 0 80px rgba(60,110,170,.18)}
+#eye:active{cursor:grabbing}
+#eyeT{position:absolute;left:18px;top:56px;font:600 10px var(--mono);letter-spacing:.2em;color:var(--dim)}
+#eyeB{position:absolute;right:18px;top:52px;display:flex;gap:6px}
+.pill{font:600 10px var(--mono);letter-spacing:.12em;padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--dim);background:var(--panel)}
+.pill.on{color:#0a1118;background:var(--ink);border-color:var(--ink)}
+#rail{grid-column:2;grid-row:1/3;border-left:1px solid var(--line);background:rgba(6,11,17,.6);padding:52px 14px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
+.card h3{margin:0 0 6px;font:600 10px var(--mono);letter-spacing:.18em;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
+.card h3 b{font-weight:600;color:var(--ink);letter-spacing:.04em}
+.card canvas{width:100%;border-radius:8px}
+.card .row{display:flex;gap:6px;margin-top:8px}
+.card .row .pill{flex:1;text-align:center}
+#bar{grid-column:1;grid-row:2;min-width:0;border-top:1px solid var(--line);background:var(--panel);padding:10px 16px 12px;display:flex;flex-direction:column;gap:9px}
+#cap{display:flex;gap:10px;align-items:center;min-height:22px}
+#chip{font:700 9px var(--mono);letter-spacing:.16em;padding:3px 7px;border-radius:4px;border:1px solid var(--model);color:var(--model);white-space:nowrap}
+#chip.real{border-color:var(--real);color:var(--real)}
+#capT{font-size:14.5px;line-height:1.3;flex:1}
+#capT b{color:#fff;font-family:var(--mono);font-weight:600}
+#more{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);font:600 12px var(--mono);color:var(--dim)}
+#exps{display:flex;gap:6px;flex-wrap:wrap}
+#ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:8px 18px}
+.sl label{display:flex;justify-content:space-between;font:600 9.5px var(--mono);letter-spacing:.12em;color:var(--dim);margin-bottom:2px}
+.sl label b{color:var(--ink);font-weight:600;letter-spacing:.02em}
+.sl input{width:100%;accent-color:var(--real);height:14px;margin:0}
+#pop{position:fixed;left:16px;right:330px;bottom:150px;max-width:640px;z-index:10;border:1px solid var(--line);border-radius:14px;background:rgba(8,14,22,.96);padding:16px 18px;display:none;font-size:13.5px;line-height:1.5;color:#c5d2dc}
+#pop.on{display:block}
+#pop h4{margin:10px 0 6px;font:600 10px var(--mono);letter-spacing:.18em;color:var(--dim)}
+#pop h4:first-child{margin-top:0}
+#pop .r{color:var(--real)} #pop .m{color:var(--model)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips a{font:500 11px var(--mono);color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 9px}
+.chips a:hover{border-color:var(--ink)}
+@media(max-width:900px){
+  html,body{overflow:auto} #app{position:static;display:block}
+  #stage{padding-top:58px} #eyeT{display:none} #eyeB{right:10px;top:60px} #rail{border-left:0;padding:12px;flex-direction:row;overflow-x:auto} .card{min-width:240px}
+  #ctl{grid-template-columns:repeat(2,1fr)} #pop{right:16px;bottom:16px}
+}
+</style>
+</head>
+<body>
+<nav id="worlds"><a href="../">Cell</a><a class="on">Compass</a></nav>
+<div id="app">
+  <div id="stage">
+    <div id="eyeT">ROBIN'S FORWARD VIEW · DRAG TO TURN</div>
+    <div id="eyeB"><button class="pill on" id="boost">BOOSTED</button><button class="pill" id="scan">SCAN ❚❚</button></div>
+    <canvas id="eye"></canvas>
+  </div>
+  <aside id="rail">
+    <div class="card"><h3>MOLECULE <b id="molT"></b></h3><canvas id="mol" width="540" height="360"></canvas></div>
+    <div class="card"><h3>DECODER <b id="dialT"></b></h3><canvas id="dial" width="540" height="400"></canvas>
+      <div class="row"><button class="pill" id="retrain">RETRAIN LIVE</button></div></div>
+    <div class="card"><h3>FLIGHT 50°N → SOUTH <b id="mapT"></b></h3><canvas id="map" width="540" height="420"></canvas>
+      <div class="row"><button class="pill on" data-rule="fixed">FIXED RULE</button><button class="pill" data-rule="switch">SWITCH AT EQUATOR</button></div></div>
+  </aside>
+  <div id="bar">
+    <div id="cap"><span id="chip">MODEL</span><span id="capT"></span><button id="more" title="Details and sources">i</button></div>
+    <div id="exps"></div>
+    <div id="ctl"></div>
+  </div>
+</div>
+<div id="pop"></div>
+<script type="module" src="js/app.js?v=6"></script>
+</body>
+</html>
