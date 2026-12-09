@@ -1,7 +1,7 @@
 tools/.venv/
 tools/__pycache__/
 tools/node/node_modules/
-data/
+/data/
 making-of/
 assets/meshes/*.b64.json
 assets/video/
